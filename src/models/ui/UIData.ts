@@ -7,7 +7,7 @@ import type {DataGrid} from './DataGrid'
 export interface UIData {
   Pages: Page[];
   Messages: Message[];
-  ActionableMessage?: any | null;
+  ActionableMessage?: string | null;
   Details: Detail[];
   SelectionSummary: Detail[];
   ImageUrl: string | null;

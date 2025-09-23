@@ -1,15 +1,14 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
-import axios from "axios";
-
+import React, { createContext, useCallback, useMemo, useState } from "react";
 import type { InputParameters } from "../models/configservice/InputParameters";
 import type { UIData } from "../models/ui/UIData";
 import type { InitializeParameters } from "../models/ui/InitializeParameters";
 import type { ScreenOption } from "../models/ui/ScreenOption";
 import type { Page } from "../models/ui/Page";
 import type { Screen } from "../models/ui/Screen";
+import { postToServer } from './cpqHelpers';
 
 // ---- Context Types ----
-interface CPQContextProps {
+export interface CPQContextProps {
   data: UiPage[] | null;
   loading: boolean;
   addSelection: (id: string, value: string | null, doConfig: boolean) => Promise<void>;
@@ -82,32 +81,17 @@ export const CPQProvider: React.FC<{ children: React.ReactNode; serverPort?: num
     });
   }, [uiData]);
 
-  // ---- API Helper ----
-  const postToServer = useCallback(
-    async (endpoint: string, payload?: any) => {
-      try {
-        return await axios.post(`http://localhost:${serverPort}/cpq/${endpoint}`, payload);
-      } catch (err) {
-        console.error(`${endpoint} error`, err);
-        throw err;
-      }
-    },
-    [serverPort]
-  );
-
   // ---- Actions ----
   const configure = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await postToServer("configure", { sessionId, selections: postedSelections });
-      setUiData(response.data);
-      setScreenOptionToFocus((response.data as UIData).OptionToFocus ?? "");
-    } catch (err) {
-      // error already logged in postToServer
+      const response = await postToServer<UIData>("configure", serverPort, { sessionId, selections: postedSelections });
+      setUiData(response);
+      setScreenOptionToFocus((response as UIData).OptionToFocus ?? "");
     } finally {
       setLoading(false);
     }
-  }, [sessionId, postedSelections, postToServer]);
+  }, [sessionId, postedSelections, serverPort]);
 
   const addSelection = useCallback(
     async (id: string, value: string | null, doConfig: boolean) => {
@@ -120,74 +104,74 @@ export const CPQProvider: React.FC<{ children: React.ReactNode; serverPort?: num
   const cancel = useCallback(
     async (sid: string, redirectUrl: string) => {
       try {
-        await postToServer("cancel", sid);
+        await postToServer("cancel", serverPort, sid);
       } finally {
         window.location.href = redirectUrl;
       }
     },
-    [postToServer]
+    [serverPort]
   );
 
   const finalize = useCallback(
     async (sid: string, redirectUrl: string) => {
       try {
-        await postToServer("finalize", sid);
+        await postToServer("finalize", serverPort, sid);
       } finally {
         window.location.href = redirectUrl;
       }
     },
-    [postToServer]
+    [serverPort]
   );
 
   const savePartial = useCallback(
     async (sid: string) => {
       try {
-        await postToServer("savePartial", sid);
+        await postToServer("savePartial", serverPort, sid);
         return true;
       } catch {
         return false;
       }
     },
-    [postToServer]
+    [serverPort]
   );
 
   const saveFull = useCallback(
     async (sid: string) => {
       try {
-        await postToServer("saveFull", sid);
+        await postToServer("saveFull", serverPort, sid);
         return true;
       } catch {
         return false;
       }
     },
-    [postToServer]
+    [serverPort]
   );
 
   const start = useCallback(
     async (inputs: InputParameters) => {
       setLoading(true);
       try {
-        const response = await postToServer("start", { inputs });
-        setUiData(response.data);
-        setScreenOptionToFocus((response.data as UIData).OptionToFocus ?? "");
+        const response = await postToServer<UIData>("start", serverPort, { inputs });
+        setUiData(response);
+        setScreenOptionToFocus((response as UIData).OptionToFocus ?? "");
       } finally {
         setLoading(false);
       }
     },
-    [postToServer]
+    [serverPort]
   );
 
   const initialize = useCallback(
     async (inputs: InitializeParameters) => {
       try {
-        const response = await postToServer("initialize", inputs);
-        setSessionId(response.data);
-        return response.data;
+        const response = await postToServer<string>("initialize", serverPort, inputs);
+        setSessionId(response);
+        return response;
       } catch {
         return "";
       }
     },
-    [postToServer]
+    [serverPort]
   );
 
   // ---- Lookups ----
@@ -232,8 +216,4 @@ export const CPQProvider: React.FC<{ children: React.ReactNode; serverPort?: num
   );
 };
 
-export function useCPQ() {
-  const ctx = useContext(CPQContext);
-  if (!ctx) throw new Error("useCPQ must be used within a CPQProvider");
-  return ctx;
-}
+export default CPQContext;

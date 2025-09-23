@@ -3,8 +3,13 @@ import axios, { type AxiosRequestConfig } from "axios";
 
 let app: ReturnType<typeof express> | null = null;
 
-export interface CPQServerConfig {
+export type CPQServerConfig = {
   port?: number;
+};
+
+interface OAuthTokenResponse {
+  access_token: string;
+  expires_in: number;
 }
 
 export function startServer(config: CPQServerConfig) {
@@ -37,7 +42,7 @@ export function startServer(config: CPQServerConfig) {
     }
 
     try {
-      const response = await axios.post(
+      const response = await axios.post<OAuthTokenResponse>(
         OAUTH_TOKEN_URL,
         new URLSearchParams({
           grant_type: "password",
@@ -48,15 +53,14 @@ export function startServer(config: CPQServerConfig) {
           headers: {
             "Content-Type": "application/x-www-form-urlencoded",
             Authorization:
-              "Basic " +
-              Buffer.from(`${OAUTH_CLIENT_ID}:${OAUTH_CLIENT_SECRET}`).toString("base64"),
+              "Basic " + Buffer.from(`${OAUTH_CLIENT_ID}:${OAUTH_CLIENT_SECRET}`).toString("base64"),
           },
         }
       );
 
-      const data = response.data as any;
+      const data = response.data;
       return { token: data.access_token, expiresIn: data.expires_in };
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         const status = err.response?.status ?? "NO_STATUS";
         const body = JSON.stringify(err.response?.data ?? {});
@@ -74,7 +78,7 @@ export function startServer(config: CPQServerConfig) {
         bearerToken = tokenData.token;
         tokenExpiry = now + tokenData.expiresIn * 1000;
         console.log("🔑 Fetched new bearer token");
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("❌ Failed to fetch token:", err);
         return res.status(500).json({ error: "Failed to fetch bearer token" });
       }
@@ -82,40 +86,29 @@ export function startServer(config: CPQServerConfig) {
     next();
   }
 
-  // ✅ apply ensureToken middleware to all /cpq routes
   app.use("/cpq", ensureToken);
 
-  app.post("/cpq/configure", async (req: Request, res: Response) => {
+  async function proxyPost(req: Request, res: Response, endpoint: string) {
     try {
       const axiosConfig: AxiosRequestConfig = {
         headers: { Authorization: `Bearer ${bearerToken}` },
       };
 
-      const response = await axios.post(`${cpqUrl}/Configure`, req.body, axiosConfig);
+      const response = await axios.post(`${cpqUrl}/${endpoint}`, req.body, axiosConfig);
       res.json(response.data);
-    } catch (err: any) {
-      console.error("❌ Error calling CPQ API:", err.message);
-      res
-        .status(err.response?.status || 500)
-        .json({ error: err.message, details: err.response?.data });
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        res
+          .status(err.response?.status ?? 500)
+          .json({ error: err.message, details: err.response?.data });
+      } else {
+        res.status(500).json({ error: "Unknown server error" });
+      }
     }
-  });
+  }
 
-  app.post("/cpq/start", async (req: Request, res: Response) => {
-    try {
-      const axiosConfig: AxiosRequestConfig = {
-        headers: { Authorization: `Bearer ${bearerToken}` },
-      };
-
-      const response = await axios.post(`${cpqUrl}/StartConfiguration`, req.body, axiosConfig);
-      res.json(response.data);
-    } catch (err: any) {
-      console.error("❌ Error calling CPQ API:", err.message);
-      res
-        .status(err.response?.status || 500)
-        .json({ error: err.message, details: err.response?.data });
-    }
-  });
+  app.post("/cpq/configure", (req, res) => proxyPost(req, res, "Configure"));
+  app.post("/cpq/start", (req, res) => proxyPost(req, res, "StartConfiguration"));
 
   app.listen(port, () => {
     console.log(`🚀 CPQ Proxy server running on http://localhost:${port}`);

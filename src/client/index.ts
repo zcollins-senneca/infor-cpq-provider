@@ -1,1 +1,2 @@
-export { CPQProvider, useCPQ } from "./CPQContext";
+export { CPQProvider } from "./CPQContext";
+export { useCPQ } from "./useCPQ";
