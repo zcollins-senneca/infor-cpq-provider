@@ -1,6 +1,6 @@
 {
   "name": "@zcollins-senneca/infor-cpq-provider",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "React Provider + Node.js CPQ proxy server for Infor CPQ APIs",
   "type": "module",
   "main": "./dist/client/index.js",
@@ -21,6 +21,9 @@
       "require": "./dist/server/server.js",
       "types": "./dist/server/server.d.ts"
     }
+  },
+  "browser": {
+    "./dist/server/server.js": false
   },
   "scripts": {
     "dev": "vite",
@@ -63,7 +66,13 @@
     "url": "https://github.com/zcollins-senneca/infor-cpq-provider/issues"
   },
   "homepage": "https://github.com/zcollins-senneca/infor-cpq-provider#readme",
-  "keywords": ["cpq", "react", "provider", "infor", "server-proxy"],
+  "keywords": [
+    "cpq",
+    "react",
+    "provider",
+    "infor",
+    "server-proxy"
+  ],
   "author": "Zac Collins <your-email@example.com>",
   "license": "MIT"
 }
